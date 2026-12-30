@@ -204,6 +204,9 @@ function botReply(c, userText) {
   const asksPrice = /بكام|السعر|كام|تكلفة|فلوس/.test(userText);
   const miss = missingFields(c);
   if (miss.length === 0) {
+    if (asksPrice && c.priceStatus !== "approved") {
+      return { text: "سؤالك عن السعر وصل يا فندم. السعر ثابت وبيتحدد بعد ما المدير يراجع منطقتك وسبب السدد، وهنبعتهولك هنا على طول. ومفيش دفع غير بعد ما تشوف المية نزلت.", chips: [], complete: true };
+    }
     if (c.priceStatus === "approved" && c.quotedPrice) {
       return { text: "تمام يا فندم، بياناتك كاملة والسعر الثابت " + c.quotedPrice +
         " جنيه، والدفع بعد ما تتأكد بنفسك إن الصرف شغال.\n" + numbersText(), chips: ["تمام، احجزوا الزيارة"] };
@@ -217,7 +220,7 @@ function botReply(c, userText) {
   if (asksPrice) intro = "أهلًا بيك يا فندم. السعر ثابت وبيتحدد بعد ما نعرف المنطقة وسبب السدد بالظبط، " +
     "والدفع بعد ما تتأكد بنفسك إن الصرف شغال. ";
   else if (/السلام|اهلا|أهلا|صباح|مساء/.test(userText)) intro = "وعليكم السلام، أهلًا بيك في الثقة لتكنولوجيا التسليك. ";
-  return { text: intro + next.text + "\nمواعيدنا " + s.hoursText + ".", chips: next.chips };
+  return { text: intro + next.text, chips: next.chips };
 }
 
 /* ---------- واجهة الشات ---------- */
@@ -331,7 +334,8 @@ async function handleUserText(text) {
     chat.customer.name = text.replace(/^(اسمي|أنا)\s+/, "").trim();
   }
   if (before[0] === "cause" && /مش عارف/.test(text)) chat.customer.cause = "other";
-  if (before[0] === "area" && !chat.customer.area && text.length <= 40) chat.customer.area = text;
+  if (before[0] === "area" && !chat.customer.area && text.length <= 40 &&
+      !/عايز|عاوز|اتصل|كلمني|يتصل|بكام|السعر|كام|ممكن|لو سمحت|حد/.test(text)) chat.customer.area = text;
   const reply = botReply(chat.customer, text);
   addMsg(reply.text, "bot");
   setChips(reply.chips);
@@ -748,6 +752,9 @@ async function saveSettings(e) {
 }
 
 /* ---------- تشغيل الواجهة ---------- */
+function setManagerTabs(show) {
+  $$(".tab").forEach((t) => { if (t.dataset.view !== "chat") t.hidden = !show; });
+}
 function switchView(name) {
   $$(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === name));
   $$(".view").forEach((v) => v.classList.toggle("active", v.id === "view-" + name));
@@ -762,6 +769,7 @@ async function init() {
     banner.textContent = "وضع تجريبي محلي: البيانات بتتخزن على الجهاز ده بس. اربط Supabase المجاني من config.js عشان بيانات العملاء توصلك من أي جهاز (الخطوات في README).";
     $("#loginHint").textContent = "وضع تجريبي: دوس دخول على طول من غير إيميل وكلمة سر.";
   }
+  setManagerTabs(false);
   newChatState();
   greet();
   $("#routeDate").value = todayStr();
@@ -769,12 +777,16 @@ async function init() {
   renderRoute();
 
   $$(".tab").forEach((t) => t.onclick = () => switchView(t.dataset.view));
+  const meb = $("#managerEntryBtn");
+  if (meb) meb.onclick = () => { $$(".tab").forEach((t) => { if (t.dataset.view === "manager") t.hidden = false; }); switchView("manager"); };
   $("#chatForm").onsubmit = (e) => { e.preventDefault(); handleUserText($("#chatInput").value); };
   $("#newChatBtn").onclick = () => {
     clearInterval(pricePollTimer);
     $("#chatLog").innerHTML = ""; newChatState(); greet();
   };
+  let locationFailed = false;
   $("#sendLocationBtn").onclick = () => {
+    if (locationFailed) { addMsg("المنطقة لوحدها كفاية يا فندم، اكتبلنا اسم المنطقة بس.", "bot"); return; }
     if (!navigator.geolocation) {
       addMsg("جهازك مش بيدعم اللوكيشن. المنطقة لوحدها كفاية، اكتبلنا اسم المنطقة.", "bot");
       return;
@@ -792,7 +804,7 @@ async function init() {
           reply.text, Boolean(reply.complete));
         if (reply.complete) pollApprovedPrice();
       },
-      () => addMsg("معرفناش ناخد اللوكيشن. المنطقة لوحدها كفاية، اكتبلنا اسم المنطقة.", "bot"),
+      () => { locationFailed = true; addMsg("معرفناش ناخد اللوكيشن. المنطقة لوحدها كفاية، اكتبلنا اسم المنطقة.", "bot"); },
       { timeout: 10000 }
     );
   };
@@ -802,6 +814,7 @@ async function init() {
     $("#loginError").hidden = true;
     try {
       await managerLogin($("#loginEmail").value.trim(), $("#loginPassword").value);
+      setManagerTabs(true);
       $("#managerLogin").hidden = true;
       $("#managerPanel").hidden = false;
       renderManager(); renderRoute(); fillSettings();
@@ -812,7 +825,7 @@ async function init() {
     }
   };
   $("#logoutBtn").onclick = () => {
-    managerIn = false; managerToken = "";
+    managerIn = false; managerToken = ""; setManagerTabs(false); switchView("chat");
     sessionStorage.removeItem("althiqa-manager-token");
     $("#managerPanel").hidden = true;
     $("#managerLogin").hidden = false;
@@ -858,7 +871,7 @@ async function init() {
   if (SUPABASE_ON && managerToken) {
     try {
       await loadManagerData();
-      managerIn = true;
+      managerIn = true; setManagerTabs(true);
       $("#managerLogin").hidden = true;
       $("#managerPanel").hidden = false;
       renderManager(); renderRoute(); fillSettings();
