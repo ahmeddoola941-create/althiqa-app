@@ -485,7 +485,7 @@ function renderCustomers() {
         ${c.phone ? `<a class="btn btn-gold btn-small" href="tel:+20${esc(c.phone.slice(1))}">📞 اتصال</a>
         <a class="btn btn-ghost btn-small" target="_blank" rel="noopener" href="https://wa.me/20${esc(c.phone.slice(1))}">واتساب</a>` : ""}
         ${c.lat && c.lng ? `<a class="btn btn-ghost btn-small" target="_blank" rel="noopener"
-          href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lng}">الاتجاهات</a>` : ""}
+          href="https://www.google.com/maps/search/?api=1&query=${c.lat}%2C${c.lng}">الاتجاهات</a>` : ""}
         <button class="btn btn-ghost btn-small" data-book="${esc(c.id)}">حجز زيارة</button>
         <button class="btn btn-ghost btn-small" data-msg="${esc(c.id)}">رسالة في الشات</button>
         <button class="btn btn-ghost btn-small" data-del-customer="${esc(c.id)}">حذف</button>
@@ -693,7 +693,7 @@ function renderRoute() {
         ${esc(CAUSE_LABEL[c.cause] || "")} — المتفق: ${esc(v.agreedPrice ?? "؟")} جنيه</div>
       <div class="actions">
         <a class="btn btn-gold btn-small" target="_blank" rel="noopener"
-           href="https://www.google.com/maps/dir/?api=1&origin=${BASE.lat},${BASE.lng}&destination=${c.lat},${c.lng}">الاتجاهات</a>
+           href="https://www.google.com/maps/dir/?api=1&origin=${BASE.lat}%2C${BASE.lng}&destination=${c.lat}%2C${c.lng}">الاتجاهات</a>
         ${c.phone ? `<a class="btn btn-ghost btn-small" href="tel:+20${esc(c.phone.slice(1))}">اتصال</a>
         <a class="btn btn-ghost btn-small" target="_blank" rel="noopener" href="https://wa.me/20${esc(c.phone.slice(1))}">واتساب</a>` : ""}
       </div></div>`).join("")
