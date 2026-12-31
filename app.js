@@ -165,7 +165,7 @@ function parseMessage(c, text) {
   if (/أسمنت|اسمنت|مونة|خرسانة|رمل/.test(t)) c.cause = "cement";
   else if (/دهون|دهن|زيت|شحم/.test(t)) c.cause = "grease";
   else if (/شعر|مناديل|حاجة وقعت|لعبة/.test(t)) c.cause = "other";
-  const timeMatch = text.match(/(النهارده|بكره|بعد بكره|السبت|الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الصبح|الضهر|العصر|المغرب|بالليل|الساعة\s*\d{1,2})/);
+  const timeMatch = text.match(/(النهارده|النهاردة|بكره|بكرة|بعد بكره|بعد بكرة|السبت|الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الصبح|الضهر|العصر|المغرب|بالليل|الساعة\s*\d{1,2})/);
   if (timeMatch) c.preferredTime = timeMatch[0];
   const nameMatch = text.match(/(?:اسمي|أنا اسمي|معاك|مع حضرتك)\s+([\u0600-\u06FF]{2,}(?:\s+[\u0600-\u06FF]{2,})?)/);
   if (nameMatch && !/عندي|من|في/.test(nameMatch[1])) {
@@ -173,6 +173,8 @@ function parseMessage(c, text) {
     const stop = ["ورقمي", "رقمي", "ومن", "في", "من", "عندي"];
     c.name = (parts[1] && !stop.includes(parts[1]) ? parts.join(" ") : parts[0]);
   }
+  const bareName = text.match(/(?:^|\s)انا\s+([\u0600-\u06FF]{2,}(?:\s+[\u0600-\u06FF]{2,}){0,2})\s+01\d{9}/);
+  if (bareName && !c.name) c.name = bareName[1].trim();
   const mapsMatch = text.match(/(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})/);
   if (mapsMatch) { c.lat = parseFloat(mapsMatch[1]); c.lng = parseFloat(mapsMatch[2]); }
   if (!c.problemDetails && text.length > 8) c.problemDetails = text.trim().slice(0, 300);
@@ -217,8 +219,17 @@ function botReply(c, userText) {
   }
   const next = ASK[miss[0]];
   let intro = "";
-  if (asksPrice) intro = "أهلًا بيك يا فندم. السعر ثابت وبيتحدد بعد ما نعرف المنطقة وسبب السدد بالظبط، " +
-    "والدفع بعد ما تتأكد بنفسك إن الصرف شغال. ";
+  if (/ضمان/.test(userText)) intro = "ضماننا العملي يا فندم إنك متدفعش غير بعد ما تشوف المية نزلت والصرف اشتغل قدامك. ";
+  else if (/جمعه|جمعة/.test(userText)) intro = "الجمعة إجازة يا فندم، شغالين كل يوم ما عدا الجمعة من 9 صباحًا لـ10 مساءً، ونقدر نحجزلك السبت بدري. ";
+  else if (/خصم|تخفيض|نزل.*سعر|رخص/.test(userText)) intro = "السعر عندنا ثابت وواضح من الأول يا فندم، من غير مفاجآت، والدفع بعد ما الصرف يشتغل قدامك. ";
+  else if (/انتو فين|انتوا فين|مكانكم|عنوانكم/.test(userText)) intro = "إحنا بنخدم القاهرة الكبرى والجيزة يا فندم، وبنيجي لحد عندك. ";
+  else if (c.cause === "cement" && miss[0] === "area") intro = "سدد الأسمنت ده تخصصنا يا فندم، بنطلعه من جوه الماسورة من غير تكسير. ";
+  if (asksPrice && !intro) {
+    chat.priceAsks = (chat.priceAsks || 0) + 1;
+    intro = chat.priceAsks === 1
+      ? "أهلًا بيك يا فندم. السعر ثابت وبيتحدد بعد ما نعرف المنطقة وسبب السدد بالظبط، والدفع بعد ما تتأكد بنفسك إن الصرف شغال. "
+      : "حقك تعرف السعر قبل أي حاجة يا فندم، وأنا مش هخبيه عليك. بس الرقم الغلط هيضرك، فخلينا نعرف المنطقة وسبب السدد الأول، والسعر الثابت هيوصلك هنا قبل أي زيارة، ولو معجبكش متدفعش حاجة. ";
+  }
   else if (/السلام|اهلا|أهلا|صباح|مساء/.test(userText)) intro = "وعليكم السلام، أهلًا بيك في الثقة لتكنولوجيا التسليك. ";
   return { text: intro + next.text, chips: next.chips };
 }
@@ -240,6 +251,7 @@ function addMsg(text, who) {
   div.textContent = text;
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
+  return div;
 }
 function setChips(chips) {
   const box = $("#chatChips");
@@ -791,9 +803,9 @@ async function init() {
       addMsg("جهازك مش بيدعم اللوكيشن. المنطقة لوحدها كفاية، اكتبلنا اسم المنطقة.", "bot");
       return;
     }
-    addMsg("بنحدد اللوكيشن…", "system");
+    const locBubble = addMsg("بنحدد اللوكيشن…", "system");
     navigator.geolocation.getCurrentPosition(
-      async (pos) => {
+      async (pos) => { locBubble.remove();
         chat.customer.lat = pos.coords.latitude;
         chat.customer.lng = pos.coords.longitude;
         const reply = botReply(chat.customer, "بعت اللوكيشن");
@@ -804,7 +816,7 @@ async function init() {
           reply.text, Boolean(reply.complete));
         if (reply.complete) pollApprovedPrice();
       },
-      () => { locationFailed = true; addMsg("معرفناش ناخد اللوكيشن. المنطقة لوحدها كفاية، اكتبلنا اسم المنطقة.", "bot"); },
+      () => { locBubble.remove(); locationFailed = true; addMsg("معرفناش ناخد اللوكيشن. المنطقة لوحدها كفاية، اكتبلنا اسم المنطقة.", "bot"); },
       { timeout: 10000 }
     );
   };
