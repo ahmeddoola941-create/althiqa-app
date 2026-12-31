@@ -166,8 +166,8 @@ function parseMessage(c, text) {
   else if (/دهون|دهن|زيت|شحم/.test(t)) c.cause = "grease";
   else if (/شعر|مناديل|حاجة وقعت|لعبة/.test(t)) c.cause = "other";
   const timeMatch = text.match(/(النهارده|النهاردة|بكره|بكرة|بعد بكره|بعد بكرة|السبت|الأحد|الاثنين|الثلاثاء|الأربعاء|الخميس|الصبح|الضهر|العصر|المغرب|بالليل|الساعة\s*\d{1,2})/);
-  if (timeMatch) c.preferredTime = timeMatch[0];
-  const nameMatch = text.match(/(?:اسمي|أنا اسمي|معاك|مع حضرتك)\s+([\u0600-\u06FF]{2,}(?:\s+[\u0600-\u06FF]{2,})?)/);
+  if (timeMatch && !/الجمعة|الجمعه/.test(text)) c.preferredTime = timeMatch[0];
+  const nameMatch = text.match(/(?:اسمي|أنا اسمي|انا اسمي|أنا|انا|معاك|مع حضرتك)\s+([\u0600-\u06FF]{2,}(?:\s+[\u0600-\u06FF]{2,})?)/);
   if (nameMatch && !/عندي|من|في/.test(nameMatch[1])) {
     const parts = nameMatch[1].trim().split(/\s+/);
     const stop = ["ورقمي", "رقمي", "ومن", "في", "من", "عندي"];
@@ -213,7 +213,9 @@ function botReply(c, userText) {
       return { text: "تمام يا فندم، بياناتك كاملة والسعر الثابت " + c.quotedPrice +
         " جنيه، والدفع بعد ما تتأكد بنفسك إن الصرف شغال.\n" + numbersText(), chips: ["تمام، احجزوا الزيارة"] };
     }
-    return { text: "تمام يا فندم، بياناتك كاملة عندنا. السعر بيتحدد بعد ما المدير يراجع المنطقة وسبب السدد، " +
+    const fridayNote = (/بكره|بكرة/.test(c.preferredTime || "") && new Date().getDay() === 4)
+      ? "ملحوظة صغيرة: بكرة الجمعة إجازة عندنا، فهنأكد معاك زيارة السبت بدري إن شاء الله. " : "";
+    return { text: fridayNote + "تمام يا فندم، بياناتك كاملة عندنا. السعر بيتحدد بعد ما المدير يراجع المنطقة وسبب السدد، " +
       "وهنبعتلك السعر الثابت هنا على طول. الدفع بعد جريان المياه، كاش أو اتصالات كاش أو فودافون كاش.\n" +
       numbersText(), chips: [], complete: true };
   }
